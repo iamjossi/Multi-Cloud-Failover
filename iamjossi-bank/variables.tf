@@ -62,3 +62,7 @@ variable "grafana_otlp_token" {
   type      = string
   sensitive = true
 }
+variable "grafana_instance_id" {
+  type      = string
+  sensitive = true
+}

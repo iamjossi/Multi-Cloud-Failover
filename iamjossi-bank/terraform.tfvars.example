@@ -1,0 +1,31 @@
+# Copy to terraform.tfvars and fill in your own values.
+# Never commit terraform.tfvars.
+
+environment = "dev"
+aws_region  = "eu-west-2"
+gcp_region  = "europe-west2"
+domain_name = "example.com"
+
+# GCP project ID (gcloud projects list)
+gcp_project_id = "your-gcp-project-id"
+
+# MongoDB Atlas: Organization Settings for org ID,
+# Access Manager > API Keys for the key pair
+atlas_org_id             = "your-atlas-org-id"
+mongodbatlas_public_key  = "your-atlas-public-key"
+mongodbatlas_private_key = "your-atlas-private-key"
+
+# Auth0: create a Machine to Machine app authorized for the
+# Management API, use its domain and credentials
+auth0_domain        = "your-tenant.us.auth0.com"
+auth0_client_id     = "your-auth0-m2m-client-id"
+auth0_client_secret = "your-auth0-m2m-client-secret"
+
+# Route 53 hosted zone ID for your domain
+route53_zone_id = "your-route53-zone-id"
+
+# Grafana Cloud: stack > OpenTelemetry, OTLP gateway endpoint,
+# instance ID and a token with metrics/logs/traces write
+grafana_otlp_endpoint = "https://otlp-gateway-xxx.grafana.net/otlp"
+grafana_otlp_token    = "your-grafana-token"
+grafana_instance_id   = "your-grafana-instance-id"

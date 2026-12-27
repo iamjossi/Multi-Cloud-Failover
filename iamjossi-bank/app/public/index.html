@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>iamjossi bank</title>
+<style>
+    * { margin:0; padding:0; box-sizing:border-box; font-family: Georgia, 'Times New Roman', serif; }
+  body { background:#0b1f17; color:#f5efe0; }
+  .hall {
+    min-height:46vh; padding:48px 6vw 120px; display:flex; flex-direction:column; justify-content:flex-end;
+    background:
+      linear-gradient(rgba(6,26,18,.45), rgba(6,26,18,.92)),
+      url('https://images.unsplash.com/photo-1501167786227-4cba60f6d58f?w=1800') center/cover;
+  }
+  .hall h1 { font-size:clamp(2.4rem,6vw,4.5rem); letter-spacing:.02em; }
+  .hall h1 span { color:#d4af37; }
+  .hall p { opacity:.85; margin-top:8px; font-style:italic; }
+  main { padding:32px 6vw 64px; max-width:1100px; margin:0 auto; }
+  .balance-card {
+    background:linear-gradient(135deg,#123d2a,#0b1f17); border:1px solid #d4af3755;
+    border-radius:20px; padding:32px; margin-top:-70px; position:relative;
+    box-shadow:0 24px 60px rgba(0,0,0,.5);
+  }
+  .balance-card small { text-transform:uppercase; letter-spacing:.2em; color:#d4af37; }
+  .balance { font-size:clamp(2.2rem,5vw,3.6rem); margin:10px 0 4px; }
+  .acct { opacity:.75; }
+  .services { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:16px; margin:28px 0; }
+  .service {
+    background:#10291d; border:1px solid #ffffff1a; border-radius:16px; padding:24px 18px;
+    cursor:pointer; text-align:left; color:#f5efe0; font-size:1.05rem; transition:.2s;
+  }
+  .service:hover { border-color:#d4af37; transform:translateY(-3px); }
+  .service .icon { font-size:1.8rem; display:block; margin-bottom:10px; }
+  h2 { margin:24px 0 14px; color:#d4af37; font-weight:normal; }
+  .tx { display:flex; justify-content:space-between; padding:14px 4px; border-bottom:1px solid #ffffff14; }
+  .tx .amt.credit { color:#7fd08a; } .tx .amt.debit { color:#e08a7f; }
+  .overlay { position:fixed; inset:0; background:rgba(0,0,0,.6); opacity:0; pointer-events:none; transition:.25s; }
+  .overlay.open { opacity:1; pointer-events:auto; }
+  .drawer {
+    position:fixed; top:0; right:0; height:100%; width:min(420px,92vw); background:#0e2a1e;
+    border-left:1px solid #d4af3755; padding:32px 28px; transform:translateX(105%); transition:.3s; z-index:10;
+    overflow-y:auto;
+  }
+  .drawer.open { transform:none; }
+  .drawer h3 { font-size:1.6rem; color:#d4af37; margin-bottom:20px; font-weight:normal; }
+  .drawer label { display:block; margin:16px 0 6px; font-size:.9rem; opacity:.85; }
+  .drawer input, .drawer select {
+    width:100%; padding:13px; border-radius:10px; border:1px solid #ffffff2a;
+    background:#0b1f17; color:#f5efe0; font-size:1rem;
+  }
+  .drawer button {
+    width:100%; margin-top:24px; padding:15px; border:none; border-radius:10px;
+    background:#d4af37; color:#0b1f17; font-size:1.05rem; cursor:pointer; font-weight:bold;
+  }
+  .drawer .close { background:none; position:absolute; top:18px; right:20px; background:none; border:none; color:#f5efe0; font-size:1.5rem; cursor:pointer; width:auto; margin:0; padding:0; }
+  .msg { margin-top:16px; min-height:1.2em; }
+</style>
+</head>
+<body>
+  <header class="hall">
+    <h1>iamjossi <span>bank</span></h1>
+    <p>Your money, vaulted. Your bank, everywhere.</p>
+    <div style="margin-top:20px">
+      <button id="loginBtn" onclick="login()" style="padding:13px 34px;border:none;border-radius:10px;background:#d4af37;color:#0b1f17;font-size:1.05rem;font-weight:bold;cursor:pointer">Login</button>
+      <button id="logoutBtn" onclick="logout()" style="display:none;padding:13px 34px;border:1px solid #d4af37;border-radius:10px;background:none;color:#d4af37;font-size:1.05rem;cursor:pointer">Logout</button>
+    </div>
+  </header>
+  <main>
+    <section class="balance-card">
+      <small>Account Balance</small>
+      <div class="balance" id="balance">Loading…</div>
+      <div class="acct" id="acct"></div>
+    </section>
+    <section class="services" id="services"></section>
+    <h2>Recent Transactions</h2>
+    <div id="txlist"></div>
+  </main>
+  <div class="overlay" id="overlay" onclick="closeDrawer()"></div>
+  <aside class="drawer" id="drawer">
+    <button class="close" onclick="closeDrawer()">×</button>
+    <h3 id="drawerTitle"></h3>
+    <div id="drawerBody"></div>
+    <div class="msg" id="msg"></div>
+  </aside>
+<script src="https://cdn.auth0.com/js/auth0-spa-js/2.1/auth0-spa-js.production.js"></script>
+<script>
+const fmt = n => '₦' + Number(n).toLocaleString('en-NG');
+let account = null;
+
+const services = [
+  { id:'transfer', icon:'⇄', title:'Transfers', fields:[['Recipient account','text','acct'],['Amount (₦)','number','amount']] },
+  { id:'bills', icon:'💡', title:'Utility Bills', fields:[['Provider','text','provider'],['Meter / account no','text','acct'],['Amount (₦)','number','amount']] },
+  { id:'topup', icon:'📱', title:'Mobile Top-up', fields:[['Phone number','tel','phone'],['Amount (₦)','number','amount']] },
+  { id:'cards', icon:'💳', title:'Cards', fields:[['Card action (freeze / unfreeze / new)','text','action']] },
+  { id:'statement', icon:'🧾', title:'Statements', fields:[] }
+];
+
+document.getElementById('services').innerHTML = services.map(s =>
+  `<button class="service" onclick="openDrawer('${s.id}')"><span class="icon">${s.icon}</span>${s.title}</button>`).join('');
+
+async function load() {
+  account = await (await fetch('/api/me', { headers: authHeaders() })).json();
+  document.getElementById('balance').textContent = fmt(account.balance);
+  document.getElementById('acct').textContent = 'Account ' + account.accountNumber + ' · ' + account.currency;
+  document.getElementById('txlist').innerHTML = account.transactions.map(t =>
+    `<div class="tx"><span>${t.label}<br><small>${new Date(t.date).toLocaleString()}</small></span>
+     <span class="amt ${t.amount >= 0 ? 'credit' : 'debit'}">${t.amount >= 0 ? '+' : '−'}${fmt(Math.abs(t.amount))}</span></div>`).join('');
+}
+
+function openDrawer(id) {
+  const s = services.find(x => x.id === id);
+  document.getElementById('drawerTitle').textContent = s.title;
+  document.getElementById('msg').textContent = '';
+  if (id === 'statement') {
+    document.getElementById('drawerBody').innerHTML =
+      `<p>Download your recent transactions as a statement.</p><button onclick="downloadStatement()">Generate Statement (CSV)</button>`;
+  } else if (id === 'cards') {
+    document.getElementById('drawerBody').innerHTML =
+      `<p>Virtual card •••• 4242 · Active</p>` +
+      s.fields.map(f => `<label>${f[0]}</label><input id="f_${f[2]}" type="${f[1]}">`).join('') +
+      `<button onclick="cardAction()">Apply</button>`;
+  } else {
+    document.getElementById('drawerBody').innerHTML =
+      s.fields.map(f => `<label>${f[0]}</label><input id="f_${f[2]}" type="${f[1]}">`).join('') +
+      `<button onclick="submitTx('${s.title}')">Confirm ${s.title}</button>`;
+  }
+  document.getElementById('drawer').classList.add('open');
+  document.getElementById('overlay').classList.add('open');
+}
+function closeDrawer() {
+  document.getElementById('drawer').classList.remove('open');
+  document.getElementById('overlay').classList.remove('open');
+}
+async function submitTx(title) {
+  const amount = document.getElementById('f_amount').value;
+  const res = await fetch('/api/transact', { method:'POST', headers:{'Content-Type':'application/json', 'Idempotency-Key': crypto.randomUUID(), ...authHeaders()},
+    body: JSON.stringify({ label: title, amount }) });
+  const data = await res.json();
+  document.getElementById('msg').textContent = res.ok ? 'Done. New balance ' + fmt(data.balance) : data.error;
+  if (res.ok) load();
+}
+function cardAction() {
+  document.getElementById('msg').textContent = 'Card updated: ' + (document.getElementById('f_action').value || 'no change');
+}
+function downloadStatement() {
+  const rows = [['Date','Label','Amount'], ...account.transactions.map(t => [t.date, t.label, t.amount])];
+  const csv = rows.map(r => r.join(',')).join('\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], { type:'text/csv' }));
+  a.download = 'iamjossi-bank-statement.csv';
+  a.click();
+}
+window.auth0Client = null;
+let accessToken = null;
+function authHeaders() { return accessToken ? { Authorization: 'Bearer ' + accessToken } : {}; }
+async function login() {
+  if (!window.auth0Client) { document.getElementById('balance').textContent = 'Auth not ready, check console'; return; }
+  try { await window.auth0Client.loginWithRedirect(); }
+  catch (e) { document.getElementById('balance').textContent = 'Login error: ' + e.message; }
+}
+function logout() { window.auth0Client.logout({ logoutParams: { returnTo: window.location.origin } }); }
+async function init() {
+  const cfg = await (await fetch('/api/config')).json();
+  if (cfg.demo) {
+    document.getElementById('loginBtn').style.display = 'none';
+    return load();
+  }
+  window.auth0Client = await auth0.createAuth0Client({
+    domain: cfg.domain,
+    clientId: cfg.clientId,
+    authorizationParams: { audience: cfg.audience, redirect_uri: window.location.origin }
+  });
+  const params = new URLSearchParams(window.location.search);
+  if (params.get('error')) {
+    document.getElementById('balance').textContent = params.get('error_description') || params.get('error');
+    window.history.replaceState({}, document.title, '/');
+    return;
+  }
+  if (window.location.search.includes('code=')) {
+    try { await window.auth0Client.handleRedirectCallback(); }
+    catch (e) { console.warn('Callback handling failed, continuing:', e.message); }
+    window.history.replaceState({}, document.title, '/');
+  }
+  if (await window.auth0Client.isAuthenticated()) {
+    accessToken = await window.auth0Client.getTokenSilently();
+    document.getElementById('loginBtn').style.display = 'none';
+    document.getElementById('logoutBtn').style.display = 'inline-block';
+    load();
+  } else {
+    document.getElementById('balance').textContent = 'Login to view balance';
+  }
+}
+init().catch(e => { document.getElementById('balance').textContent = 'Init error: ' + e.message; console.error(e); });
+</script>
+</body>
+</html>

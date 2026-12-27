@@ -34,7 +34,7 @@ module "auth0" {
 
 # -------------------------------------------------
 # Secrets: same secrets in both clouds
-# 【entity-AWS¦canonical_name=AWS】 Secrets Manager + 【entity-GCP¦canonical_name=GCP】 Secret Manager
+# AWS Secrets Manager + GCP Secret Manager
 # -------------------------------------------------
 module "secrets" {
   source = "./modules/secrets"
@@ -48,9 +48,11 @@ module "secrets" {
     PRIMARY_CLOUD         = "AWS"
     AUTH0_DOMAIN          = var.auth0_domain
     AUTH0_CLIENT_ID       = module.auth0.client_id
+    AUTH0_SPA_CLIENT_ID   = module.auth0.spa_client_id
     AUTH0_AUDIENCE        = module.auth0.audience
     GRAFANA_OTLP_ENDPOINT = var.grafana_otlp_endpoint
     GRAFANA_OTLP_TOKEN    = var.grafana_otlp_token
+    GRAFANA_INSTANCE_ID   = var.grafana_instance_id
   }
 }
 module "network_aws" {
@@ -59,4 +61,41 @@ module "network_aws" {
   project     = local.project
   environment = var.environment
   tags        = local.common_tags
+}
+
+module "compute_aws" {
+  source = "./modules/compute-aws"
+
+  project               = local.project
+  environment           = var.environment
+  tags                  = local.common_tags
+  vpc_id                = module.network_aws.vpc_id
+  public_subnet_ids     = module.network_aws.public_subnet_ids
+  private_subnet_ids    = module.network_aws.private_subnet_ids
+  alb_security_group_id = module.network_aws.alb_security_group_id
+  ecs_security_group_id = module.network_aws.ecs_security_group_id
+  domain_name           = var.domain_name
+  route53_zone_id       = var.route53_zone_id
+  secret_arns           = module.secrets.aws_secret_arns
+  secondary_ip          = module.compute_gcp.lb_ip
+}
+
+module "compute_gcp" {
+  source = "./modules/compute-gcp"
+
+  project        = local.project
+  environment    = var.environment
+  gcp_project_id = var.gcp_project_id
+  gcp_region     = var.gcp_region
+  secret_ids     = module.secrets.gcp_secret_ids
+  domain_name    = var.domain_name
+}
+
+
+resource "aws_route53_record" "gcp_cert_validation" {
+  zone_id = var.route53_zone_id
+  name    = module.compute_gcp.dns_authorization_record[0].name
+  type    = module.compute_gcp.dns_authorization_record[0].type
+  ttl     = 300
+  records = [module.compute_gcp.dns_authorization_record[0].data]
 }

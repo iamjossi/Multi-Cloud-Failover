@@ -45,3 +45,14 @@ resource "mongodbatlas_database_user" "app" {
     database_name = "iamjossi_bank"
   }
 }
+variable "access_cidrs" {
+  type    = list(string)
+  default = ["0.0.0.0/0"]
+}
+
+resource "mongodbatlas_project_ip_access_list" "this" {
+  for_each   = toset(var.access_cidrs)
+  project_id = mongodbatlas_project.this.id
+  cidr_block = each.value
+  comment    = "iamjossi bank ${var.environment} app egress"
+}
