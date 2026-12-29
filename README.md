@@ -5,7 +5,7 @@ OpenTelemetry observability into Grafana Cloud. Built entirely with
 Terraform. One `terraform apply` provisions both clouds; one
 `terraform destroy` removes everything with no orphan resources.
 
-Live: https://bank.iamjossi.com
+Live demo destroyed after testing to avoid idle cost. Screenshots below show measured failover and failback.
 
 ## Architecture
 ![Architecture](iamjossi-bank/docs/architecture.jpg)
@@ -179,22 +179,26 @@ This creates an S3 bucket to be used as Terraform state backend
 ### 2. MongoDB Atlas
 - In MongoDB Atlas, in organisation access, under Applications,  under API keys, added my current IP address to the access list.
 
-
-### 3. Registries First only
+### 3. Docker Build and Registries First
 Changed directory
 
 ```bash
 cd ..
 cd iamjossi-bank
 ```
-Then
+Then migrated state to the S3 bucket
 
 ```bash
 terraform init -migrate-state
 ```
-This migrates the terraform state to the S3 bucket created earlier
 
-Then
+Built the docker image
+
+```bash
+docker build -t iamjossi-bank:logs3 ./app
+```
+
+Created registries first, because ECS and Cloud Run need an image to pull:
 
 ```bash
 terraform apply -auto-approve \
